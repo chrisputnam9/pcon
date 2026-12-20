@@ -339,6 +339,14 @@ if (! class_exists("Console_Abstract")) {
     public $livefilter = 'enabled';
 
     /**
+     * Whether liveSelect hands back the typed text when it matches nothing (Enter twice)
+     *  - off by default; a caller turns it on around one select() and must handle a value that is not in the list
+     *
+     * @var boolean
+     */
+    protected $select_return_unmatched = false;
+
+    /**
      * Help info for $ssl_check
      *
      * @var mixed
@@ -1954,7 +1962,9 @@ if (! class_exists("Console_Abstract")) {
         $filtered_default = ! isset($filtered_items[$default]);
 
         if (empty($filtered_items)) {
-          $error .= "[NO MATCHES - press D to delete all input or X to backspace]";
+          $error .= $this->select_return_unmatched
+            ? "[NO MATCHES - press Enter twice to keep what you typed, D to delete all input or X to backspace]"
+            : "[NO MATCHES - press D to delete all input or X to backspace]";
         } elseif (count($filtered_items) === 1) {
           $single_filtered_item = true;
         }
@@ -2060,6 +2070,11 @@ if (! class_exists("Console_Abstract")) {
             break;
           }
           if ($single_filtered_item || substr($entry, -1) === " ") {
+            // Nothing matches and the caller opted in: hand back what was typed
+            if (empty($filtered_items) && $this->select_return_unmatched && trim($entry) !== "") {
+              $this->clear();
+              return trim($entry);
+            }
             if (! $filtered_default) {
               return $list[$default];
             }
@@ -3468,3 +3483,4 @@ if (! empty($src_includes) and is_array($src_includes)) {
 }
 
 // Note: leave the end tag for packaging
+?>
