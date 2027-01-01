@@ -873,6 +873,29 @@ if (! class_exists("Console_Abstract")) {
     }//end checkRequirements()
 
     /**
+     * Determine whether livefilter is enabled.
+     *
+     * @param mixed $livefilter Optional livefilter setting override; defaults to $this->livefilter.
+     *
+     * @return boolean Whether livefilter is enabled.
+     */
+    public function isLivefilterEnabled($livefilter = null): bool
+    {
+      if (is_null($livefilter)) {
+        $livefilter = $this->livefilter;
+      }
+
+      if (is_string($livefilter)) {
+        $normalized = strtolower(trim($livefilter));
+        if ($normalized === 'disabled' || $normalized === 'false' || $normalized === '') {
+          return false;
+        }
+      }
+
+      return ($livefilter !== false);
+    }//end isLivefilterEnabled()
+
+    /**
      * Check requirements that need to be informed by config values
      *
      *  - Extend in child if needed and pass problems to parent
@@ -885,17 +908,19 @@ if (! class_exists("Console_Abstract")) {
     {
       $major_problem = false;
 
-      if ($this->livefilter !== "disabled" && $this->livefilter !== false) {
+      if ($this->isLivefilterEnabled()) {
         if (version_compare(PHP_VERSION, $this->minimum_php_version_livefilter) < 0) {
           $problems[] = "Livefilter does not work well below PHP " . $this->minimum_php_version_livefilter .
             "\n   - Either upgrade to PHP " . $this->minimum_php_version_livefilter . " or higher" .
             "\n   - Or set livefilter to 'disabled' in " . $this->config_file;
         }
-      }
 
-      if ($this->livefilter && $this->is_windows) {
-        $problems[] = "Livefilter is not supported on Windows";
-        $major_problem = true;
+        if ($this->is_windows) {
+          $problems[] = "Livefilter is not supported on Windows" .
+            "\n   - Set livefilter to 'disabled' (or false) in " . $this->config_file .
+            "\n   - Or pass --livefilter=disabled (or --no-livefilter)";
+          $major_problem = true;
+        }
       }
 
       if (! empty($problems)) {
@@ -1811,7 +1836,7 @@ if (! class_exists("Console_Abstract")) {
       if (is_null($livefilter)) {
         $livefilter = $this->livefilter;
       }
-      if ($livefilter !== "disabled" && $livefilter !== false) {
+      if ($this->isLivefilterEnabled($livefilter)) {
         return $this->liveSelect($list, $message, $default, $q_to_quit, $preselects, $livefilter);
       } //end if
 
@@ -2324,6 +2349,47 @@ if (! class_exists("Console_Abstract")) {
     }
 
     /**
+     * Get the invoking user when running via sudo.
+     *
+     * @return string The SUDO_USER username, or empty string if not running via sudo.
+     */
+    protected function getSudoUser(): string
+    {
+      if (! $this->running_as_root) {
+        return '';
+      }
+
+      $sudo_user = $_SERVER['SUDO_USER'] ?? getenv('SUDO_USER');
+      if (is_string($sudo_user)) {
+        return trim($sudo_user);
+      }
+
+      return '';
+    }//end getSudoUser()
+
+    /**
+     * Determine which non-root user should own config files when running as root via sudo.
+     *
+     * Prefers SUDO_USER over logname so `userA -> su - userB -> sudo ...`
+     * keeps userB's ownership instead of reassigning to userA.
+     *
+     * @return string Username to chown config to, or empty string if no chown should occur.
+     */
+    public function getConfigOwner(): string
+    {
+      if (! $this->running_as_root) {
+        return '';
+      }
+
+      $sudo_user = $this->getSudoUser();
+      if ($sudo_user !== '' && $sudo_user !== 'root') {
+        return $sudo_user;
+      }
+
+      return '';
+    }//end getConfigOwner()
+
+    /**
      * Get the user's home directory
      *
      * - Attempts to handle situation where user is running via sudo
@@ -2335,15 +2401,7 @@ if (! class_exists("Console_Abstract")) {
     {
       if (is_null($this->home_dir)) {
         $return_error = false;
-
-        $sudo_user = "";
-        if ($this->running_as_root) {
-          // Check if run via sudo vs. natively running as root
-          exec('echo "$SUDO_USER"', $output, $return_error);
-          if (! $return_error and ! empty($output)) {
-            $sudo_user = trim(array_pop($output));
-          }
-        }
+        $sudo_user = $this->getSudoUser();
 
         // Not running as root via sudo
         if (empty($sudo_user)) {
@@ -2358,10 +2416,19 @@ if (! class_exists("Console_Abstract")) {
 
           // Running as root via sudo - get home dir of sudo user (if not root)
         } else {
-          exec('echo ~' . $sudo_user, $output, $return_error);
+          if (function_exists('posix_getpwnam')) {
+            $pw = posix_getpwnam($sudo_user);
+            if (is_array($pw) && ! empty($pw['dir'])) {
+              $this->home_dir = $pw['dir'];
+            }
+          }
 
-          if (! $return_error and ! empty($output)) {
-            $this->home_dir = trim(array_pop($output));
+          if (empty($this->home_dir) && preg_match('/^[a-zA-Z0-9._-]+$/', $sudo_user)) {
+            exec('echo ~' . $sudo_user, $output, $return_error);
+
+            if (! $return_error and ! empty($output)) {
+              $this->home_dir = trim(array_pop($output));
+            }
           }
         }
 
@@ -2500,10 +2567,15 @@ if (! class_exists("Console_Abstract")) {
         }
 
         // Fix permissions if needed
-        if ($this->running_as_root and ! $this->logged_in_as_root) {
+        $config_owner = $this->getConfigOwner();
+        if ($config_owner !== '') {
           $success = true;
-          $success = ($success and chown($config_dir, $this->logged_in_user));
-          $success = ($success and chown($config_file, $this->logged_in_user));
+          if (is_dir($config_dir)) {
+            $success = ($success and chown($config_dir, $config_owner));
+          }
+          if (is_file($config_file)) {
+            $success = ($success and chown($config_file, $config_owner));
+          }
 
           if (! $success) {
             $this->warn("There may have been an issue setting correct permissions on the config directory ($config_dir) or file ($config_file).  Review these permissions manually.", true);
@@ -2579,7 +2651,8 @@ if (! class_exists("Console_Abstract")) {
       }
 
       if ($force_type == 'boolean') {
-        $value = in_array($value, [true, 'true', 'yes', '1', 1]);
+        $check_value = is_string($value) ? strtolower($value) : $value;
+        $value = in_array($check_value, [true, 'true', 'yes', '1', 1], true);
       }
 
       return $value;

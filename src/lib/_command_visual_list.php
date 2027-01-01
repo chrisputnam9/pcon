@@ -63,6 +63,13 @@ if (!class_exists("Command_Visual_List")) {
         public $template = "{_KEY}: {_VALUE}";
 
         /**
+         * Whether multiselect mode is enabled
+         *
+         * @var boolean
+         */
+        public $multiselect = false;
+
+        /**
          * Constructor
          *
          * @param Console_Abstract $main_tool The instance of the main tool class

@@ -20,7 +20,7 @@ class PCon extends Console_Abstract
      *
      * @var string
      */
-    public const VERSION = "1.7.2";
+    public const VERSION = "1.8.0";
 
     /**
      * Tool shortname - used as name of configurationd directory.
@@ -366,7 +366,6 @@ class PCon extends Console_Abstract
 
         $this->output('Details Summary:');
         $this->output(' - Tool to Package: ' . $tool_path);
-        $this->output(' - Tool Directory: ' . $tool_dir);
         $this->output(' - Tool Directory: ' . $tool_dir);
 
         $this->log('Creating dist folder');

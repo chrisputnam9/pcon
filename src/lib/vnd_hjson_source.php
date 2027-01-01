@@ -568,14 +568,14 @@ if (!class_exists("HJSONParser"))
             $i;
             $wat--;
             // remove trailing whitespace
-            for ($i = $this->at - 2; $i > $wat && $this->text_array[$i] <= ' ' && $this->text_array[$i] !== "\n"; $i--) {
+            for ($i = $this->at - 2; $i > $wat && $i >= 0 && isset($this->text_array[$i]) && $this->text_array[$i] <= ' ' && $this->text_array[$i] !== "\n"; $i--) {
             }
 
             // but only up to EOL
-            if ($this->text_array[$i] === "\n") {
+            if ($i >= 0 && isset($this->text_array[$i]) && $this->text_array[$i] === "\n") {
                 $i--;
             }
-            if ($this->text_array[$i] === "\r") {
+            if ($i >= 0 && isset($this->text_array[$i]) && $this->text_array[$i] === "\r") {
                 $i--;
             }
 

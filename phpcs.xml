@@ -50,7 +50,7 @@
     <rule ref="Generic.Commenting"/>
 
 	<!-- Check for PHP compatibility. -->
-	<config name="testVersion" value="8.0-8.3"/>
+	<config name="testVersion" value="8.0-8.4"/>
 	<rule ref="PHPCompatibility"/>
 
 </ruleset>
