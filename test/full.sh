@@ -26,6 +26,7 @@ function full_test {
 if [ -n "$php_version_to_test_with" ]; then
     full_test "$php_version_to_test_with"
 else
+    full_test "8.4"
     full_test "8.3"
     full_test "8.2"
     full_test "8.1"

@@ -2,7 +2,7 @@
 PCon - PHP Console - is a console tool and abstract that you can use to help build your own PHP
 console tools.
 
-Download Latest Version (1.7.1):
+Download Latest Version (1.8.0):
 https://github.com/chrisputnam9/pcon
 
 ## Why Create Console Tools in PHP?
@@ -53,6 +53,18 @@ Example, in Unix-type environment:
 Try downloading the latest CA bundle and pointing your PHP.ini to that (https://curl.haxx.se/docs/caextract.html)
 
 Read more here: https://www.php.net/manual/en/curl.configuration.php
+
+## Windows - Livefilter is not supported on Windows
+Livefilter relies on POSIX terminal controls that are not available on Windows.
+
+To disable livefilter on Windows, set `livefilter` to `"disabled"` (or `false`) in your tool's `config.hjson`:
+
+    livefilter: "disabled"
+
+You can also disable it for a single invocation via CLI flags:
+
+    --livefilter=disabled
+    --no-livefilter
 
 ## WSL - Logname: No Login Name
 In WSL, you may be warned:

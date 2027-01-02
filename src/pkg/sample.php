@@ -82,9 +82,9 @@ class ___CLASS_NAME___ extends Console_Abstract
      *
      * @param string $message Message to output. Defaults to configured $this->test_message.
      *
-     * @return void;
+     * @return void
      */
-    public function test(string $message = null)
+    public function test(?string $message = null)
     {
         $this->prepArg($message, null);
 
